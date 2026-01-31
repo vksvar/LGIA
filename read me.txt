@@ -1,0 +1,6 @@
+%% Parameters that can be tuned %%
+
+alpha = 0.6;   % increase → stronger global haze removal
+beta  = 0.4;   % increase → stronger local contrast
+
+imgaussfilt(V, 15); % larger → smoother illumination

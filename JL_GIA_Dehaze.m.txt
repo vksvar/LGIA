@@ -1,0 +1,48 @@
+function J = JL_GIA_Dehaze(I)
+
+    % Convert to HSV (illumination mainly in V channel)
+    hsv = rgb2hsv(I);
+    V = hsv(:,:,3);
+
+    % ---------- Global Illumination Estimation ----------
+    % Atmospheric veil estimated via bright regions
+    dark = min(I,[],3);
+    dark = imerode(dark, strel('square',15));
+
+    % Brightest 0.1%
+    num_pixels = numel(dark);
+    n_bright = max(floor(0.001 * num_pixels),1);
+    [~, idx] = sort(dark(:), 'descend');
+    A = mean(V(idx(1:n_bright)));
+
+    % ---------- Local Illumination Estimation ----------
+    % Adaptive local illumination via smoothing
+    V_local = imgaussfilt(V, 15);
+
+    % ---------- Joint Illumination Adjustment ----------
+    alpha = 0.6;   % global weight
+    beta  = 0.4;   % local weight
+
+    Illum = alpha * A + beta * V_local;
+
+    % Avoid division instability
+    Illum = max(Illum, 0.1);
+
+    % ---------- Illumination Compensation ----------
+    V_new = V ./ Illum;
+
+    % Adaptive contrast stretching
+    V_new = adapthisteq(V_new, ...
+                        'NumTiles',[8 8], ...
+                        'ClipLimit',0.01);
+
+    % Normalize
+    V_new = mat2gray(V_new);
+
+    % ---------- Reconstruct Image ----------
+    hsv(:,:,3) = V_new;
+    J = hsv2rgb(hsv);
+
+    % Clamp output
+    J = max(min(J,1),0);
+end
